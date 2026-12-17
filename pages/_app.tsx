@@ -25,7 +25,8 @@ import {
   fathomId,
   isServer,
   posthogConfig,
-  posthogId
+  posthogId,
+  posthogOptOutParam
 } from '@/lib/config'
 
 if (!isServer) {
@@ -52,6 +53,15 @@ export default function App({ Component, pageProps }: AppProps) {
 
     if (posthogId) {
       posthog.init(posthogId, posthogConfig)
+
+      const optOut = new URLSearchParams(window.location.search).get(
+        posthogOptOutParam
+      )
+      if (optOut === '1') {
+        posthog.opt_out_capturing()
+      } else if (optOut === '0') {
+        posthog.opt_in_capturing()
+      }
     }
 
     router.events.on('routeChangeComplete', onRouteChangeComplete)
