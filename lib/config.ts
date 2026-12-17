@@ -5,7 +5,7 @@
  * for optional depenencies.
  */
 import { parsePageId } from 'notion-utils'
-import { PostHogConfig } from 'posthog-js'
+import type { PostHogConfig } from 'posthog-js'
 
 import { getEnv, getSiteConfig } from './get-config-value'
 import { NavigationLink } from './site-config'
@@ -179,8 +179,14 @@ export const fathomConfig = fathomId
 
 export const posthogId = process.env.NEXT_PUBLIC_POSTHOG_ID
 export const posthogConfig: Partial<PostHogConfig> = {
-  api_host: 'https://app.posthog.com'
+  // the project lives on PostHog's US cloud; this is its current ingestion host
+  api_host: 'https://us.i.posthog.com'
 }
+
+// Visiting any page with ?notrack=1 stops PostHog counting visits from that
+// browser (stored in the browser, so do it once per device); ?notrack=0 undoes it.
+// pages/_app.tsx removes the parameter from the address bar once it has been read.
+export const posthogOptOutParam = 'notrack'
 
 function cleanPageUrlMap(
   pageUrlMap: PageUrlOverridesMap,
