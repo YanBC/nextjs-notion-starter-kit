@@ -5,7 +5,7 @@
  * for optional depenencies.
  */
 import { parsePageId } from 'notion-utils'
-import { PostHogConfig } from 'posthog-js'
+import type { PostHogConfig } from 'posthog-js'
 
 import { getEnv, getSiteConfig } from './get-config-value'
 import { NavigationLink } from './site-config'
@@ -185,6 +185,7 @@ export const posthogConfig: Partial<PostHogConfig> = {
 
 // Visiting any page with ?notrack=1 stops PostHog counting visits from that
 // browser (stored in the browser, so do it once per device); ?notrack=0 undoes it.
+// pages/_app.tsx removes the parameter from the address bar once it has been read.
 export const posthogOptOutParam = 'notrack'
 
 function cleanPageUrlMap(

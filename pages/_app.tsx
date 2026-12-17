@@ -6,7 +6,7 @@ import { useRouter } from 'next/router'
 import * as Fathom from 'fathom-client'
 // used for rendering equations (optional)
 import 'katex/dist/katex.min.css'
-import posthog from 'posthog-js'
+import type { PostHog } from 'posthog-js'
 // used for code syntax highlighting (optional)
 import 'prismjs/themes/prism-coy.css'
 // core styles shared by all of react-notion-x (required)
@@ -37,14 +37,24 @@ export default function App({ Component, pageProps }: AppProps) {
   const router = useRouter()
 
   React.useEffect(() => {
-    function onRouteChangeComplete() {
+    let posthog: PostHog | null = null
+    let cancelled = false
+
+    function onRouteChangeComplete(
+      _url: string,
+      { shallow }: { shallow: boolean }
+    ) {
+      // shallow route changes only rewrite the query string of the current
+      // page (e.g. dropping ?notrack below), so they aren't new pageviews
+      if (shallow) {
+        return
+      }
+
       if (fathomId) {
         Fathom.trackPageview()
       }
 
-      if (posthogId) {
-        posthog.capture('$pageview')
-      }
+      posthog?.capture('$pageview')
     }
 
     if (fathomId) {
@@ -52,24 +62,51 @@ export default function App({ Component, pageProps }: AppProps) {
     }
 
     if (posthogId) {
-      posthog.init(posthogId, posthogConfig)
-
+      // read before the parameter is stripped from the URL below
       const optOut = new URLSearchParams(window.location.search).get(
         posthogOptOutParam
       )
-      if (optOut === '1') {
-        posthog.opt_out_capturing()
-      } else if (optOut === '0') {
-        posthog.opt_in_capturing()
-      }
+
+      // posthog-js is large, so load it in its own chunk after hydration
+      // rather than in the bundle that every page waits for
+      import('posthog-js').then(({ default: client }) => {
+        if (cancelled) {
+          return
+        }
+
+        client.init(posthogId, posthogConfig)
+
+        if (optOut === '1') {
+          client.opt_out_capturing()
+        } else if (optOut === '0') {
+          client.opt_in_capturing()
+        }
+
+        posthog = client
+      })
     }
 
     router.events.on('routeChangeComplete', onRouteChangeComplete)
 
     return () => {
+      cancelled = true
       router.events.off('routeChangeComplete', onRouteChangeComplete)
     }
   }, [router.events])
+
+  React.useEffect(() => {
+    // drop ?notrack from the address bar once it has been read, so a copied
+    // link doesn't opt out whoever opens it
+    if (!router.isReady || !(posthogOptOutParam in router.query)) {
+      return
+    }
+
+    const query = { ...router.query }
+    delete query[posthogOptOutParam]
+    router.replace({ pathname: router.pathname, query }, undefined, {
+      shallow: true
+    })
+  }, [router])
 
   return <Component {...pageProps} />
 }
