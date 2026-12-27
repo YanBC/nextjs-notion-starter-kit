@@ -124,10 +124,12 @@ export default async function OGImage(req: NextRequest) {
 
             <div
               style={{
-                // the card's inner width (900 less borders and padding); without it,
-                // satori won't make this narrower than its longest run without
-                // spaces, so a Chinese title would never wrap
-                maxWidth: 820,
+                // without a width, satori won't make this narrower than its longest
+                // run without spaces, so a Chinese title would never wrap (its wasm
+                // build ignores maxWidth here); flex keeps one-line titles centered
+                width: '100%',
+                display: 'flex',
+                justifyContent: 'center',
                 fontSize: 70,
                 fontWeight: 700,
                 fontFamily: 'Inter'
