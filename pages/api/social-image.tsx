@@ -14,6 +14,16 @@ const interBoldFontP = fetch(
   new URL('../../public/fonts/Inter-SemiBold.ttf', import.meta.url)
 ).then((res) => res.arrayBuffer())
 
+// Inter has no full-width forms, so @vercel/og looks for them on Google Fonts. It
+// takes `，：；` for Japanese, but asks for the rest (`？！（）` etc.) in plain Noto
+// Sans, which lacks them too: Google answers with an HTML error page, @vercel/og
+// parses that as a font, and the image comes out empty. Draw their ASCII
+// counterparts instead, which sit 0xFEE0 lower.
+const toDrawableText = (text: string) =>
+  text.replace(/(?![，：；])[！-～]/g, (c) =>
+    String.fromCharCode(c.charCodeAt(0) - 0xfee0)
+  )
+
 export const config = {
   runtime: 'experimental-edge'
 }
@@ -36,6 +46,8 @@ export default async function OGImage(req: NextRequest) {
     return new Response(pageInfoRes.statusText, { status: pageInfoRes.status })
   }
   const pageInfo: NotionPageInfo = await pageInfoRes.json()
+  const title = toDrawableText(pageInfo.title || '')
+  const detail = toDrawableText(pageInfo.detail || '')
 
   const [interRegularFont, interBoldFont] = await Promise.all([
     interRegularFontP,
@@ -108,24 +120,26 @@ export default async function OGImage(req: NextRequest) {
               textAlign: 'center'
             }}
           >
-            {pageInfo.detail && (
-              <div style={{ fontSize: 32, opacity: 0 }}>{pageInfo.detail}</div>
-            )}
+            {detail && <div style={{ fontSize: 32, opacity: 0 }}>{detail}</div>}
 
             <div
               style={{
+                // without a width, satori won't make this narrower than its longest
+                // run without spaces, so a Chinese title would never wrap (its wasm
+                // build ignores maxWidth here); flex keeps one-line titles centered
+                width: '100%',
+                display: 'flex',
+                justifyContent: 'center',
                 fontSize: 70,
                 fontWeight: 700,
                 fontFamily: 'Inter'
               }}
             >
-              {pageInfo.title}
+              {title}
             </div>
 
-            {pageInfo.detail && (
-              <div style={{ fontSize: 32, opacity: 0.6 }}>
-                {pageInfo.detail}
-              </div>
+            {detail && (
+              <div style={{ fontSize: 32, opacity: 0.6 }}>{detail}</div>
             )}
           </div>
         </div>
